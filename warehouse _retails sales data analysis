@@ -1,0 +1,75 @@
+show databases
+CREATE database if not exists WAREHOUSE_RETAILSALES;
+USE WAREHOUSE_RETAILSALES;
+
+SELECT * FROM warehouse_and_retail_sales
+
+SELECT count(*) FROM warehouse_and_retail_sales
+
+-- ITEM TYPE WISE TOTAL RETAIL AND WAREHOUSE SALES
+SELECT 
+    `ITEM TYPE`,
+    ROUND(SUM(`RETAIL SALES`), 2) AS TOTAL_RETAIL_SALES
+    ROUND(SUM(`WAREHOUSE SALES`), 2) AS TOTAL RETAIL SALES
+FROM
+    warehouse_and_retail_sales
+GROUP BY `ITEM TYPE`;
+
+-- YEAR WISE TOP 3 ITEM PERFORMAERS AS PER RETAIL SALES
+
+SELECT 
+    `YEAR`,
+    `ITEM TYPE`,
+    Sum(`RETAIL SALES`) as total_sales, DENSE_RANK() over(Partition by `YEAR` order by total_sales desc ) as rnk
+FROM
+    warehouse_and_retail_sales group by `ITEM TYPE`,  `YEAR`;
+    
+
+Select * from (select `YEAR`,
+    `ITEM TYPE`, 
+    total_sales, dense_rank() over(partition by `YEAR` order by total_sales desc ) as rnk from 
+    (SELECT 
+    `YEAR`,
+    `ITEM TYPE`,
+    Sum(`RETAIL SALES`) as total_sales from warehouse_and_retail_sales group by `YEAR`, `ITEM TYPE`) as T_1) as Final_table where rnk <=3;
+
+
+
+Select COUNT(DISTINCT `SUPPLIER`) from warehouse_and_retail_sales
+
+-- Supplier wise Total Sales 
+
+select `SUPPLIER`, round (sum(`RETAIL SALES`),0), round (sum(`WAREHOUSE SALES`),0) from warehouse_and_retail_sales group by `SUPPLIER`
+
+-- Top 3 Supplier by Total Sales - Retail + Warehouse
+
+SELECT 
+    `SUPPLIER`,
+    ROUND(SUM(`RETAIL SALES`), 0) AS TRS,
+    ROUND(SUM(`WAREHOUSE SALES`), 0) AS TWS,
+    ROUND(SUM(`RETAIL SALES`), 0) + ROUND(SUM(`WAREHOUSE SALES`), 0) AS Total_sales
+FROM
+    warehouse_and_retail_sales
+GROUP BY `SUPPLIER`
+ORDER BY Total_sales DESC
+LIMIT 3
+
+-- Type of Distict Items counts 
+
+select  `ITEM CODE`,`ITEM DESCRIPTION` , count(`ITEM DESCRIPTION`)as count_item from warehouse_and_retail_sales group by `ITEM CODE` ,`ITEM DESCRIPTION`
+
+-- YEARWISE TOP 3 MONTH SALES (RETAIL + WAREHOUSE)
+
+SELECT * FROM (SELECT `YEAR`,
+    `ITEM TYPE`,TOTAL_SALES,DENSE_RANK() OVER(PARTITION BY `YEAR` ORDER BY TOTAL_SALES DESC) AS SALES_RANK FROM
+    ( SELECT 
+    `YEAR`,
+    `ITEM TYPE`,
+   ROUND (SUM(`RETAIL SALES`) + SUM(`WAREHOUSE SALES`),0) AS TOTAL_SALES
+FROM
+    warehouse_and_retail_sales
+GROUP BY `YEAR` , `ITEM TYPE` ) AS T1) AS T2 WHERE SALES_RANK <=3
+
+-- 
+
+SELECT * FROM warehouse_and_retail_sales
