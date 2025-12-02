@@ -1,0 +1,274 @@
+🍕 Pizza Sales Analytics Project – SQL Case Study
+1. Project Title: 
+Pizza Sales Business Analytics using SQL
+
+
+2. Project Objective
+- The objective of this project is to analyze pizza sales data using SQL to:
+- Understand sales performance across pizza categories and products
+- Identify top-selling and low-performing pizzas
+- Discover monthly trends and seasonality
+- Measure operational metrics (AOV, peak hours)
+- Evaluate revenue distribution by pizza size
+- Perform month-over-month revenue growth analysis for business planning
+
+3. Dataset Overview
+Source: Excel dataset (uploaded – pizza_sales.csv)
+
+4. Data Preparation & Cleaning
+✅ Issues Found
+Some values in order_date were not stored in valid MM/DD/YYYY format.
+This caused failures in the STR_TO_DATE() function.
+
+✅ Solution
+Records were cleaned / corrected before applying month-based analysis to ensure:
+No NULL conversion during date parsing,Accurate monthly grouping
+
+5. Tools Used
+MySQL – Query execution & analysis
+Excel – Raw data source
+SQL Window Functions & CTEs – Ranking and growth analysis
+ChatGPT- For Debugging & Project Formating
+
+
+
+-- Create and use Database to store Pizza_sales Report to analyse 
+
+create database if not exists Pizza
+use Pizza
+
+-- Next Step:
+-- Import downloaded table from your System 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+🔍 Business Questions & SQL Solutions
+
+-- Q1 – Total Sales by Pizza Category
+-- Business Goal: Identify which categories generate the most revenue.
+
+
+SELECT 
+    pizza_category, 
+    ROUND(SUM(total_price),0) AS total_sales
+FROM pizza_sales
+GROUP BY pizza_category;
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q2 – Top 3 Pizzas by Total Sales
+
+SELECT 
+    pizza_name, 
+    ROUND(SUM(total_price),0) AS total_sales
+FROM pizza_sales
+GROUP BY pizza_name
+ORDER BY total_sales DESC
+LIMIT 3;
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q3 – Top 3 Pizzas in October 2025
+-- Business Use: A. Seasonal flavor optimization B. Limited-time promotions
+
+SELECT *
+FROM (
+    SELECT 
+        MONTHNAME(STR_TO_DATE(order_date, '%m/%d/%Y')) AS MN,
+        pizza_name,
+        ROUND(SUM(total_price),0) AS total_sales
+    FROM pizza_sales
+    GROUP BY MN, pizza_name
+) AS T
+WHERE MN = 'October'
+ORDER BY total_sales DESC
+LIMIT 3;
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+-- Q4 – Top 10 Best-Selling Pizzas by Revenue
+
+SELECT 
+    pizza_name, 
+    ROUND(SUM(total_price),0) AS net_sales
+FROM pizza_sales
+GROUP BY pizza_name
+ORDER BY net_sales DESC
+LIMIT 10;
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q5 – Monthly Sales Trend
+-- Business Use: A. Seasonality detection B. Demand forecasting and capacity planning
+
+
+    SELECT 
+        MONTHNAME(STR_TO_DATE(order_date, '%m/%d/%Y')) AS MN,
+        ROUND(SUM(total_price),0) AS total_sales
+    FROM pizza_sales
+    GROUP BY MN;
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q6 – Most Popular Category
+-- Business Use: A. Menu prioritization B. Campaign focus
+
+SELECT 
+    pizza_category,
+    ROUND(SUM(total_price),0) AS total_sales
+FROM pizza_sales
+GROUP BY pizza_category
+ORDER BY total_sales DESC
+LIMIT 1;
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+-- Q7 – Average Order Value (AOV)
+
+SELECT AVG(total_price) AS avg_order_value
+FROM pizza_sales;
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+-- Q8 – Peak Order Hour
+Business Use: A. Staff scheduling B. Kitchen workload planning
+
+SELECT 
+    HOUR(order_time) AS hour,
+    SUM(quantity) AS net_qty
+FROM pizza_sales
+GROUP BY hour
+ORDER BY net_qty DESC
+LIMIT 1;
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q9 – Best-Selling Pizza Each Month
+-- Business Use: A. Seasonal favorite identification B. Menu rotation planning
+
+select MN,`pizza_name`, total_sales , DENSE_RANK() over (Partition by MN order by total-sales desc ) as Rank (SELECT 
+    MONTHNAME(STR_TO_DATE(`order_date`, '%m/%d/%Y')) AS MN,
+    `pizza_name`,
+    ROUND(SUM(`total_price`), 0) AS total_sales
+FROM `pizza_sales`
+GROUP BY 
+    MN, `pizza_name`) as month_pizza_sales where Rank= 1;
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q10 – Revenue Contribution by Pizza Size: A. Business Use, B. Inventory planning , C. Upselling strategy
+
+SELECT 
+    pizza_size,
+    net_sales,
+    ROUND((net_sales / SUM(net_sales) OVER()) * 100, 2) AS pct_contribution
+FROM (
+    SELECT 
+        pizza_size,
+        ROUND(SUM(total_price),0) AS net_sales
+    FROM pizza_sales
+    GROUP BY pizza_size
+) AS size_sales;
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q11 – Bottom 10 Low-Performing Pizzas
+Business Use: A. Menu removal or redesign decisions
+
+SELECT 
+    pizza_name,
+    ROUND(SUM(total_price),0) AS net_sales
+FROM pizza_sales
+GROUP BY pizza_name
+ORDER BY net_sales ASC
+LIMIT 10;
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q12 – Revenue Growth Analysis (Month-over-Month) Business Goal: Track business momentum and detect slowdowns/surges.
+
+SELECT 
+    month_,
+    net_sales,
+    previous_month_sales,
+    ROUND(
+       (net_sales - previous_month_sales) 
+       / previous_month_sales * 100,
+       0
+    ) AS percentage_growth
+FROM (
+    SELECT 
+        month_,
+        net_sales,
+        LAG(net_sales) OVER (ORDER BY month_) AS previous_month_sales
+    FROM (
+        SELECT 
+            MONTHNAME(STR_TO_DATE(order_date,'%m/%d/%Y')) AS month_,
+            ROUND(SUM(total_price),0) AS net_sales
+        FROM pizza_sales
+        GROUP BY month_
+    ) AS monthly_sales
+) AS growth;
+
+
+
+-- Clean and Structured version (CTE-Common Table Expression)
+
+
+
+WITH Monthly_sales AS (
+    SELECT 
+        MONTHNAME(STR_TO_DATE(order_date,'%m/%d/%Y')) AS month_,
+        ROUND(SUM(total_price),0) AS net_sales
+    FROM pizza_sales
+    GROUP BY month_
+),
+
+Monthly_Growth_analysis AS (
+    SELECT 
+        month_,
+        net_sales,
+        LAG(net_sales) OVER (ORDER BY month_) AS previous_month_sales 
+    FROM Monthly_sales
+)
+
+SELECT 
+    month_,
+    net_sales,
+    previous_month_sales,
+    ROUND(
+        (net_sales - previous_month_sales)
+        / previous_month_sales * 100,
+        0
+    ) AS percentage_growth
+FROM Monthly_Growth_analysis;
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+6. Final Business Insights
+
+From this SQL analysis:
+
+✅ Identified highest revenue categories and best-selling pizzas
+✅ Discovered seasonal trends via monthly sales analysis
+✅ Pinpointed peak operational hours to improve workforce planning
+✅ Computed Average Order Value to support pricing strategy
+✅ Analyzed revenue contribution by size for inventory planning
+✅ Detected underperforming pizzas suitable for menu optimization
+✅ Measured monthly revenue growth to track business health
+
+
+
+7. Conclusion Slide
+
+This project demonstrates how SQL analytics can convert raw transaction data into actionable business intelligence for:
+Marketing decisions
+Operations management
+Revenue optimization
+Strategic product planning
+
+
+
+
+
+
+
